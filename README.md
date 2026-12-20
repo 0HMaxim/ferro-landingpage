@@ -1,3 +1,5 @@
+https://0hmaxim.github.io/ferro-landingpage/
+
 React · TypeScript · Tailwind CSS · Motion
 
 Stack:
