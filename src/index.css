@@ -1,0 +1,111 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Jost:wght@300;400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────── Темы ─────────
+   Значения — RGB-каналы через пробел (чтобы работали bg-bg/80, border-gold/50 и т. д.).
+   Тема по умолчанию для новых посетителей: DEFAULT_THEME в hooks/useTheme.ts ('mono' | 'gold'). */
+
+/* Ч/Б (по умолчанию) */
+:root,
+[data-theme='mono'] {
+    --c-bg: 10 10 10;
+    --c-bg2: 17 17 17;
+    --c-card: 24 24 24;
+    --c-deep: 0 0 0;
+    --c-line: 82 82 82;
+    --c-gold: 245 245 245;
+    --c-cream: 242 242 242;
+    --c-muted: 163 163 163;
+    --c-ink: 12 12 12;
+    --c-ph1: 58 58 58;
+    --c-ph2: 20 20 20;
+    --c-ph3: 120 120 120;
+    --btn-from: #ffffff;
+    --btn-to: #bdbdbd;
+    --img-filter: grayscale(1) contrast(1.05);
+}
+
+/* Шоколад + бронза + шампань (первоначальный стиль) */
+[data-theme='gold'] {
+    --c-bg: 26 18 13;
+    --c-bg2: 36 25 19;
+    --c-card: 43 30 22;
+    --c-deep: 18 12 8;
+    --c-line: 140 106 71;
+    --c-gold: 216 184 135;
+    --c-cream: 243 233 216;
+    --c-muted: 201 185 162;
+    --c-ink: 36 24 16;
+    --c-ph1: 107 74 43;
+    --c-ph2: 29 19 12;
+    --c-ph3: 211 138 90;
+    --btn-from: #e6cda0;
+    --btn-to: #b8935f;
+    --img-filter: none;
+}
+
+html { color-scheme: dark; scroll-padding-top: 80px; }
+body { @apply bg-bg text-cream font-sans font-light overflow-x-hidden m-0; }
+h1, h2, h3 { @apply font-serif font-medium; }
+img, video { filter: var(--img-filter); }
+::selection { background: rgb(var(--c-gold) / 0.9); color: rgb(var(--c-ink)); }
+:focus-visible { outline: 2px solid rgb(var(--c-gold)); outline-offset: 3px; }
+
+/* Компоненты лежат в @layer components: так утилиты Tailwind (px-5, py-2.5, text-base …)
+   на элементе перекрывают их, а не наоборот. */
+@layer components {
+    .btn { @apply inline-flex items-center justify-center gap-2 rounded-full border border-gold px-7 py-3 font-normal text-ink transition hover:brightness-110; background: linear-gradient(180deg, var(--btn-from), var(--btn-to)); }
+    .btn-ghost { @apply text-cream border-bronze px-4 py-2 text-sm; background: transparent; }
+    .btn-ghost:hover { border-color: rgb(var(--c-gold)); }
+    .input { @apply w-full min-h-[44px] rounded-lg border border-bronze/60 bg-black/30 px-3 py-2 text-cream placeholder:text-muted/50; }
+}
+
+
+/* ===== Hervorgehobener Button: Lichtreflex + sanfter Puls ===== */
+.btn-shine {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+.btn-shine::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -50%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    transform: skewX(-20deg);
+    pointer-events: none;
+}
+/* Durchsichtige Variante (Navigation): Reflex in der Themenfarbe statt Weiß */
+.btn-ghost.btn-shine::after {
+    background: linear-gradient(100deg, transparent, rgb(var(--c-gold) / 0.35), transparent);
+}
+
+/* Animation nur, wenn der Nutzer keine reduzierte Bewegung eingestellt hat */
+@media (prefers-reduced-motion: no-preference) {
+    .btn-shine {
+        animation: btn-pulse 2.8s ease-out infinite;
+        transition: transform 0.2s ease;
+    }
+    .btn-shine::after {
+        animation: btn-shine 3.4s ease-in-out infinite;
+    }
+    .btn-shine:hover {
+        transform: translateY(-2px) scale(1.03);
+        animation-play-state: paused;
+    }
+}
+
+@keyframes btn-shine {
+    0%, 50% { transform: translateX(0) skewX(-20deg); }
+    100% { transform: translateX(450%) skewX(-20deg); }
+}
+@keyframes btn-pulse {
+    0% { box-shadow: 0 0 0 0 rgb(var(--c-gold) / 0.45); }
+    70%, 100% { box-shadow: 0 0 0 16px rgb(var(--c-gold) / 0); }
+}

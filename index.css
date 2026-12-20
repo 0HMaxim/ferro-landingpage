@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-padding-top: 80px; }
+body { @apply bg-bg text-cream font-sans font-light overflow-x-hidden; }
+h1, h2, h3 { @apply font-serif font-medium; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-full border border-gold px-7 py-3 font-normal text-[#241810] transition hover:brightness-110; background: linear-gradient(180deg, #e6cda0, #b8935f); }
+.btn-ghost { @apply bg-none text-cream border-bronze px-4 py-2 text-sm; background: transparent; }
+.input { @apply w-full min-h-[44px] rounded-lg border border-bronze/60 bg-black/30 px-3 py-2 text-cream placeholder:text-muted/50; }
