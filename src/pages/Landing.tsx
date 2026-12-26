@@ -17,6 +17,7 @@ import Hero from '../sections/Hero'
 import Included from '../sections/Included'
 import Packages from '../sections/Packages'
 import SideNav from "../components/SideNav.tsx";
+import AdminButton from "../components/AdminButton.tsx";
 
 type Props = { c: Content; theme: Theme; onToggleTheme: () => void; fx: FxView; onFx: (p: FxPref) => void }
 
@@ -31,8 +32,8 @@ export default function Landing({ c, theme, onToggleTheme, fx, onFx }: Props) {
   return (
     <>
       <Nav theme={theme} onToggleTheme={onToggleTheme} fx={fx} onFx={onFx} />
-
         <SideNav />
+        <AdminButton />
       <Effects key={theme} fx={fx} />
       <AnimatePresence>
         {lb && <Lightbox items={lb.items} index={lb.index} onClose={() => setLb(null)} onIndex={(i) => setLb({ ...lb, index: i })} />}
@@ -49,7 +50,7 @@ export default function Landing({ c, theme, onToggleTheme, fx, onFx }: Props) {
         <Events events={c.events} steps={c.steps} onOpen={(index) => setLb({ items: eventMedia, index })} />
         <Contact contact={c.contact} events={c.events} />
       </main>
-      <Footer />
+        <Footer c={c} />
     </>
   )
 }

@@ -1,6 +1,8 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { Icon } from '@iconify/react'
 import { defaults, newId, type Content, type Media } from './content'
+import { signOut } from 'firebase/auth'
+import { auth } from './firebase'
 
 // Bild verkleinern (max. 1200px, JPEG) – spart Speicher
 const shrink = (file: File): Promise<string> => new Promise((res) => {
@@ -103,6 +105,7 @@ function MediaTab({ items, onChange }: { items: Media[]; onChange: (v: Media[]) 
         setUrl('')
     }
     const setAlt = (i: number, alt: string) => onChange(items.map((x, j) => (j === i ? { ...x, alt } : x)))
+    const setSrc = (i: number, src: string) => onChange(items.map((x, j) => (j === i ? { ...x, src } : x)))
     const move = (i: number, d: number) => {
         const a = [...items]
         const j = i + d
@@ -125,12 +128,13 @@ function MediaTab({ items, onChange }: { items: Media[]; onChange: (v: Media[]) 
             </div>
             {items.map((m, i) => (
                 <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-bronze/40 bg-card p-3">
-          <span
-              className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-lg border border-bronze/60 bg-black/30 bg-cover bg-center"
-              style={m.type === 'image' && m.src ? { backgroundImage: `url(${m.src})` } : undefined}
-          >
-            {!(m.type === 'image' && m.src) && <Icon icon={m.type === 'video' ? 'ph:video' : 'ph:image'} className="text-2xl text-muted" />}
-          </span>
+                    {m.type === 'image' ? (
+                        <Img value={m.src} onChange={(v) => setSrc(i, v)} />
+                    ) : (
+                        <span className="grid h-16 w-16 flex-none place-items-center rounded-lg border border-bronze/60 bg-black/30">
+        <Icon icon="ph:video" className="text-2xl text-muted" />
+    </span>
+                    )}
                     <input className="input min-w-[160px] flex-1" placeholder="Beschreibung (optional)" value={m.alt} onChange={(e) => setAlt(i, e.target.value)} />
                     <div className="ml-auto flex gap-1">
                         <button className="p-2" aria-label="Nach oben" onClick={() => move(i, -1)}><Icon icon="ph:arrow-up" /></button>
@@ -198,6 +202,9 @@ export default function Admin({ content: c, setContent }: { content: Content; se
                 <h1 className="text-3xl">Inhalte verwalten</h1>
                 <span className="text-sm text-gold">Änderungen werden automatisch gespeichert</span>
                 <a href="#/" className="btn btn-ghost ml-auto"><Icon icon="ph:arrow-left" /> Zur Website</a>
+                <button className="btn btn-ghost" onClick={() => signOut(auth)}>
+                    <Icon icon="ph:sign-out" /> Abmelden
+                </button>
             </header>
 
                 <nav className="mb-6 flex flex-wrap gap-2">

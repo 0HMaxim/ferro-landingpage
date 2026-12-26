@@ -1,4 +1,9 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { onAuthStateChanged, type User } from 'firebase/auth'
+import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore'
+import { auth, db } from './firebase'
+
+
 export type Effects = { enabled: boolean; type: 'snow' | 'gold' | 'confetti'; density: number }
 export type Named = { id: string; name: string; img: string; text: string }
 export type Pack = { id: string; name: string; price: string; featured: boolean; features: string }
@@ -17,13 +22,12 @@ export type Content = {
 }
 
 // v2: neue Testdaten. Bei Änderungen an der Datenstruktur Version erhöhen.
-const KEY = 'ferro-content-v6'
 export const newId = (): string => Math.random().toString(36).slice(2, 9)
 
 // Testdaten – im Admin (#/admin) änderbar. Bild-Felder: URL oder data:-URL (Upload)
 export const defaults: Content = {
   contact: { email: 'info@ferro-bar.de', phone: '+49 176 12345678', whatsapp: '4917612345678', address: 'Hamburg & Umgebung' },
-  hero: { img1: '', img2: '' },
+  hero: { img1: 'https://www.tesdorpf.de/bo-assets/binaryImages/20/saal-7220.jpg?v=2bdab4499b52707918eff5df9e724715', img2: 'https://suellberg-gastronomie.de/wp-content/uploads/2023/09/Mittel-Gross-20230812_1288.jpeg' },
   drinks: [
     // Твои текущие
     ['Mojito', 'Frischer Minzklassiker mit Rum, Limette und Soda'],
@@ -133,13 +137,100 @@ export const defaults: Content = {
   effects: { enabled: true, type: 'snow', density: 2 },
 }
 
-export function useContent(): [Content, Dispatch<SetStateAction<Content>>] {
-  const [c, setC] = useState<Content>(() => {
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return defaults }
+const OLD_KEY = 'ferro-content-v6' // alte localStorage-Daten (einmalige Übernahme)
+const PREFIX = 'fsimg:'
+const main = doc(db, 'site', 'content')
+const known = new Set<string>() // Bilder, die schon in Firestore liegen
+
+// läuft durch das ganze Objekt und ersetzt jeden String
+async function walk(v: unknown, fn: (s: string) => Promise<string>): Promise<unknown> {
+  if (typeof v === 'string') return fn(v)
+  if (Array.isArray(v)) return Promise.all(v.map((x) => walk(x, fn)))
+  if (v && typeof v === 'object')
+    return Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await walk(x, fn)])))
+  return v
+}
+
+const hash = async (s: string) =>
+    Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))))
+        .map((b) => b.toString(16).padStart(2, '0')).join('')
+
+async function load(): Promise<Content | null> {
+  const snap = await getDoc(main)
+  if (!snap.exists()) return null
+  const data = await walk(snap.data(), async (s) => {
+    if (!s.startsWith(PREFIX)) return s
+    const id = s.slice(PREFIX.length)
+    const img = await getDoc(doc(db, 'images', id))
+    if (!img.exists()) return ''
+    known.add(id)
+    return img.data().src as string
   })
+  return { ...defaults, ...(data as Partial<Content>) }
+}
+
+// Jedes hochgeladene Bild bekommt ein eigenes Dokument (Limit: 1 MiB pro Dokument)
+async function save(c: Content) {
+  const used = new Set<string>()
+  const data = await walk(c, async (s) => {
+    if (!s.startsWith('data:')) return s
+    if (s.length > 1_000_000) throw new Error('Bild zu groß')
+    const id = await hash(s)
+    used.add(id)
+    if (!known.has(id)) {
+      await setDoc(doc(db, 'images', id), { src: s })
+      known.add(id)
+    }
+    return PREFIX + id
+  })
+  await setDoc(main, data as Content)
+  for (const id of [...known]) {
+    if (used.has(id)) continue
+    await deleteDoc(doc(db, 'images', id))
+    known.delete(id)
+  }
+}
+
+function localContent(): Content {
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem(OLD_KEY) ?? '{}') } } catch { return defaults }
+}
+
+export function useContent() {
+  const [content, setC] = useState<Content>(defaults)
+  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading')
+  const [user, setUser] = useState<User | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const dirty = useRef(false)
+  const queue = useRef<Promise<void>>(Promise.resolve())
+
+  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setAuthReady(true) }), [])
+
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(c)) }
-    catch { alert('Speicher voll. Bitte kleinere Bilder verwenden oder ein Backend anbinden.') }
-  }, [c])
-  return [c, setC]
+    load()
+        .then((c) => {
+          if (!c) dirty.current = true // DB leer: nach dem Login befüllen
+          setC(c ?? localContent())
+          setStatus('ok')
+        })
+        .catch((e) => { console.error(e); setStatus('error') })
+  }, [])
+
+  const setContent: Dispatch<SetStateAction<Content>> = useCallback((v) => {
+    dirty.current = true
+    setC(v)
+  }, [])
+
+  // speichert 1 s nach der letzten Änderung, nur wenn eingeloggt
+  useEffect(() => {
+    if (status !== 'ok' || !user || !dirty.current) return
+    const t = setTimeout(() => {
+      dirty.current = false
+      queue.current = queue.current
+          .then(() => save(content))
+          .catch((e) => { console.error(e); dirty.current = true; alert('Speichern fehlgeschlagen: ' + e.message) })
+    }, 1000)
+    return () => clearTimeout(t)
+  }, [content, status, user])
+
+  return { content, setContent, status, user, authReady }
 }
